@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Erasyl - Anti Lag Magic</title>
+    
+    <!-- Тек ең қажетті және жеңіл кітапханалар -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+
+    <style>
+        * { box-sizing: border-box; }
+        body, html {
+            margin: 0; padding: 0;
+            width: 100%; height: 100%;
+            overflow: hidden; background-color: #000;
+        }
+        #webcam { display: none; }
+        #output_canvas {
+            position: absolute; top: 0; left: 0;
+            width: 100vw; height: 100vh;
+            object-fit: cover;
+            transform: scaleX(-1); /* Зеркало эффектісі */
+        }
+        /* Erasyl авторлық қолтаңбасы */
+        .watermark {
+            position: absolute; bottom: 25px; right: 35px;
+            color: #ff007f; font-family: sans-serif; font-size: 1.8rem; font-weight: bold;
+            letter-spacing: 2px; text-transform: uppercase;
+            text-shadow: 0 0 10px #ff007f, 0 0 20px #ff007f;
+            z-index: 10; font-style: italic;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="watermark">Made by Erasyl</div>
+
+    <video id="webcam" autoplay playsinline></video>
+    <canvas id="output_canvas"></canvas>
+
+    <script>
+        const videoElement = document.getElementById('webcam');
+        const canvasElement = document.getElementById('output_canvas');
+        const canvasCtx = canvasElement.getContext('2d');
+
+        function resize() {
+            canvasElement.width = window.innerWidth;
+            canvasElement.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        function onResults(results) {
+            canvasCtx.save();
+            canvasCtx.clearRect(0, 0, canvasElement.width, canvasElement.height);
+            
+            // Камера суретін артқы фонға шығару
+            canvasCtx.drawImage(results.image, 0, 0, canvasElement.width, canvasElement.height);
+
+            if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+                // Бірінші қолдың сұқ саусақ (8) және ортаншы саусақ (12) ұштары
+                const hand = results.multiHandLandmarks[0];
+                const finger1 = hand[8];
+                const finger2 = hand[12];
+
+                const x1 = finger1.x * canvasElement.width;
+                const y1 = finger1.y * canvasElement.height;
+                const x2 = finger2.x * canvasElement.width;
+                const y2 = finger2.y * canvasElement.height;
+
+                // Саусақтардың арасына жеңіл неонды сызық тарту
+                canvasCtx.beginPath();
+                canvasCtx.moveTo(x1, y1);
+                canvasCtx.lineTo(x2, y2);
+                canvasCtx.lineWidth = 5;
+                canvasCtx.lineCap = 'round';
+                canvasCtx.strokeStyle = '#00ffff';
+                canvasCtx.shadowBlur = 15;
+                canvasCtx.shadowColor = '#00ffff';
+                canvasCtx.stroke();
+
+                // Сұқ саусақтың ұшына жарқыраған нүкте қою
+                canvasCtx.beginPath();
+                canvasCtx.arc(x1, y1, 10, 0, Math.PI * 2);
+                canvasCtx.fillStyle = '#ffffff';
+                canvasCtx.shadowBlur = 20;
+                canvasCtx.shadowColor = '#00ffff';
+                canvasCtx.fill();
+            }
+            canvasCtx.restore();
+        }
+
+        const hands = new Hands({
+            locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+        });
+
+        // БОМБА ПАРАМЕТРЛЕР (Лагты мүлдем жою үшін)
+        hands.setOptions({
+            maxNumHands: 1,         // Тек бір қолды ғана тексереді
+            modelComplexity: 0,     // Ең жеңіл модель (процессор демалады)
+            minDetectionConfidence: 0.5,
+            minTrackingConfidence: 0.5
+        });
+        hands.onResults(onResults);
+
+        // Камера өлшемін 480p қылдық, бұл қатып қалудан 100% сақтайды
+        const camera = new Camera(videoElement, {
+            onFrame: async () => {
+                await hands.send({image: videoElement});
+            },
+            width: 640,
+            height: 480
+        });
+        camera.start();
+    </script>
+</body>
+</html>
